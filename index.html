@@ -1241,7 +1241,7 @@
         manualLink.download = "how-to-manual.pdf";
         manualLink.textContent = "Download the how-to manual (PDF)";
         const manualNote = document.createElement("small");
-        manualNote.textContent = "Add the manual PDF as assets/materials/how-to-manual.pdf.";
+        manualNote.textContent = "Start by yourself with our manual.";
         manualOption.append(manualLink, manualNote);
 
         const readerOption = document.createElement("div");
@@ -1251,7 +1251,7 @@
         readerButton.textContent = "Read the main class text";
         readerButton.addEventListener("click", openClassText);
         const readerNote = document.createElement("small");
-        readerNote.textContent = "Opens the class reader on screen without a download link.";
+        readerNote.textContent = "Open the class reader on screen.";
         readerOption.append(readerButton, readerNote);
 
         content.append(heading, intro, manualOption, readerOption);
