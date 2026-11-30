@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Value Bridge – The Process Receipt</title>
+<style>
+[hidden]{display:none!important}
+img{max-width:100%}
+/* One deliberate look: frosted glass on white, with two soft blue shapes that lean into each other. The receipt stays a paper object. */
+:root{
+  color-scheme:light;
+  --white:#FFFFFF;
+  --ink:#221A1F;
+  --ink-soft:#6E6168;
+  --line:rgba(120,40,55,.14);
+  --glass:rgba(255,255,255,.58);
+  --glass-edge:rgba(255,255,255,.85);
+  --glass-shadow:0 10px 40px rgba(150,40,55,.10);
+  --field:rgba(255,255,255,.72);
+  --accent:#D4303F;
+  --accent-soft:rgba(212,48,63,.10);
+  --paper:#F8F8F5;
+  --paper-ink:#1B1B1A;
+  --paper-soft:#6B6A63;
+  --f-ui:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,'Helvetica Neue',system-ui,sans-serif;
+  --f-receipt:'Courier New',Courier,ui-monospace,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{
+  margin:0;background:var(--white);color:var(--ink);
+  font-family:var(--f-ui);font-size:15px;line-height:1.5;
+  padding-block:20px 12px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:1320px;margin:0 auto;position:relative}
+h1,h2,h3,p{margin:0}
+
+/* Background shapes */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:var(--white)}
+.bg svg{position:absolute;left:50%;top:50%;width:1300px;height:1300px;transform:translate(-50%,-50%)}
+
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:14px}
+.top .btn{margin-left:auto;align-self:center;font-size:13px;padding:6px 14px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:26px;line-height:1.15;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
+.lede{color:var(--ink-soft);font-size:14px;max-width:70ch}
+.lede.end{margin-top:18px;font-size:13px}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:32px;align-items:start}
+@media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}}
+.controls{display:grid;gap:12px;min-width:0}
+.note{font-size:13px;color:var(--ink-soft);padding-left:2px}
+.note[hidden]{display:none}
+
+/* Glass */
+.glass{
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);
+  border:1px solid var(--glass-edge);border-radius:22px;
+  box-shadow:var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.95);
+  min-width:0;
+}
+.panel{padding:14px 18px;display:grid;gap:8px}
+.fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px 14px}
+.f{display:grid;gap:4px;font-size:12px;font-weight:500;color:var(--ink-soft);min-width:0}
+input[type=text],input[type=number]{
+  font:inherit;font-size:14px;color:var(--ink);
+  background:var(--field);border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;width:100%;min-width:0;
+  box-shadow:inset 0 1px 2px rgba(120,40,55,.06);
+}
+input::placeholder{color:#b39ea3}
+input:focus-visible,.btn:focus-visible,.del:focus-visible,.check input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.range{display:flex;align-items:center;gap:8px;min-width:0}
+.range input{flex:1;min-width:0;accent-color:var(--accent)}
+.range output{font-variant-numeric:tabular-nums;min-width:3.4ch;text-align:right;color:var(--ink);font-weight:600;font-size:13px}
+
+.rows{padding:4px 18px 14px}
+.rowhead,.row{display:grid;grid-template-columns:22px minmax(150px,1.25fr) minmax(130px,1.3fr) 74px minmax(130px,1.1fr) 70px;gap:12px;align-items:center}
+.rowhead{padding:10px 0 8px;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft);border-bottom:1px solid var(--line)}
+.row{padding:9px 0;border-bottom:1px solid var(--line)}
+.row.off{opacity:.5}
+.name{display:grid;min-width:0;line-height:1.25}
+.name strong{font-size:14px;font-weight:600}
+.market{font-size:12px;color:var(--ink-soft)}
+.tag{justify-self:start;margin-top:2px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border:1px dashed var(--ink-soft);border-radius:99px;padding:0 7px;color:var(--ink-soft)}
+.check{display:inline-flex;align-items:center;cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.calc-note{font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums;text-align:right}
+.name input{padding:5px 9px;font-size:13px}
+.del{justify-self:start;font:inherit;font-size:11px;color:var(--ink-soft);background:none;border:0;padding:3px 0 0;cursor:pointer;text-decoration:underline}
+.del:hover{color:var(--ink)}
+.sumrow{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 24px;padding:12px 0 2px;font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.sumrow b{color:var(--ink);font-weight:650}
+.btn{
+  font:inherit;font-size:14px;font-weight:500;color:var(--ink);
+  background:var(--field);border:1px solid var(--line);border-radius:99px;padding:7px 16px;cursor:pointer;
+  box-shadow:0 1px 2px rgba(120,40,55,.08);
+}
+.btn:hover{background:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#b8222f}
+.add{margin-top:6px;font-size:13px;padding:6px 14px;color:var(--accent);background:var(--accent-soft);border-color:transparent;box-shadow:none}
+.add:hover{background:rgba(212,48,63,.17)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pngbox{padding:12px 16px;display:grid;gap:8px;justify-items:start}
+.pngbox[hidden]{display:none}
+.pngbox img{max-height:380px;width:auto;max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+.live{font-size:13px;color:var(--accent)}
+.hint{font-size:12px;color:var(--ink-soft)}
+@media (max-width:1000px){
+  .rowhead{display:none}
+  .row{grid-template-columns:22px minmax(0,1fr) 74px}
+  .row .name,.row>input[type=text],.row .range{grid-column:2/3}
+  .row .name{grid-column:2/-1}
+  .row .calc-note{grid-column:3/4}
+  .fields{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Sources overlay */
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:rgba(255,255,255,.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.overlay[hidden]{display:none}
+.sheet{width:min(900px,100%);max-height:88vh;overflow:auto;padding:0 28px 24px;background:rgba(255,255,255,.88);position:relative}
+.sheet-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 0 12px;background:#fff;border-bottom:1px solid var(--line);z-index:1}
+.sheet-head h2{font-size:20px;font-weight:650;letter-spacing:-.01em}
+.sheet h3{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:22px 0 8px}
+.src{padding:12px 0;border-bottom:1px solid var(--line)}
+.src:last-child{border-bottom:0}
+.src h4{margin:0;font-size:15px;font-weight:600;line-height:1.3}
+.src h4 a{color:var(--ink);text-decoration-color:rgba(212,48,63,.5);text-underline-offset:3px}
+.src h4 a:hover{color:var(--accent)}
+.src-by{font-size:12px;color:var(--ink-soft);margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.chip{font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:99px;padding:1px 8px;background:var(--accent-soft);color:#a3202d}
+.src ul{margin:8px 0 6px;padding-left:18px;font-size:13.5px}
+.src li{margin:2px 0}
+.src-use{font-size:13px;color:var(--ink-soft)}
+.src-use b{color:var(--ink);font-weight:600}
+.src-note{font-size:13.5px;margin:8px 0 0;padding-left:18px}
+.src-note li{margin:3px 0}
+.sheet a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Receipt */
+.stage{position:sticky;top:14px;padding-block:8px;min-width:0}
+@media (max-width:1000px){.stage{position:static}}
+.receipt{
+  position:relative;background:var(--paper);color:var(--paper-ink);
+  font-family:var(--f-receipt);font-size:12px;line-height:1.35;
+  padding:20px 18px 14px;
+  filter:drop-shadow(0 12px 24px rgba(130,30,45,.22));
+  max-width:440px;margin:0 auto;
+  display:flex;flex-direction:column;max-height:calc(100vh - 100px);
+}
+.r-scroll{flex:1 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;margin-inline:-6px;padding-inline:6px;scrollbar-width:thin;scrollbar-color:rgba(27,27,26,.3) transparent}
+.r-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.r-scroll::-webkit-scrollbar{width:6px}
+.r-scroll::-webkit-scrollbar-thumb{background:rgba(27,27,26,.28);border-radius:99px}
+@media (max-width:1000px){.receipt{max-height:none}.r-scroll{overflow:visible}}
+.receipt::before,.receipt::after{content:"";position:absolute;left:0;right:0;height:8px;background-repeat:repeat-x;background-size:16px 8px}
+.receipt::before{top:-7px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8' viewBox='0 0 16 8'%3E%3Cpolygon points='0,8 8,0 16,8' fill='%23F8F8F5'/%3E%3C/svg%3E")}
+.receipt::after{bottom:-7px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8' viewBox='0 0 16 8'%3E%3Cpolygon points='0,0 16,0 8,8' fill='%23F8F8F5'/%3E%3C/svg%3E")}
+.r-title{text-align:center;font-weight:700;font-size:16px;letter-spacing:.22em}
+.r-sub{text-align:center;letter-spacing:.18em;font-size:11px;color:var(--paper-soft)}
+.r-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px;margin-top:6px;font-size:11px;color:var(--paper-soft)}
+.sep{border:0;border-top:1px dashed var(--paper-ink);margin:8px 0;opacity:.6}
+.sep.solid{border-top-style:solid;opacity:1}
+.line{display:flex;align-items:baseline;gap:6px}
+.line .dots{flex:1;min-width:8px;border-bottom:1px dotted var(--paper-ink);opacity:.5;transform:translateY(-3px)}
+.line .amt{white-space:nowrap;font-variant-numeric:tabular-nums}
+.strong{font-weight:700}
+.item{margin-bottom:7px}
+.meta{font-size:11px;color:var(--paper-soft)}
+.say{font-size:11px;margin-top:1px;padding-left:12px;text-indent:-12px}
+.sum-block{display:grid;gap:3px}
+.grand{background:var(--paper-ink);color:var(--paper);padding:5px 8px;margin-top:6px;font-size:14px;font-weight:700}
+.grand .dots{border-bottom-color:var(--paper);opacity:.5}
+.r-msg{margin-top:8px;font-size:11px;text-align:center}
+.r-foot{margin-top:6px;text-align:center;font-size:10px;color:var(--paper-soft);letter-spacing:.04em}
+.barcode{display:block;width:100%;height:28px;margin:8px 0 2px}
+.barcode rect{fill:var(--paper-ink)}
+.empty{text-align:center;padding:18px 0;color:var(--paper-soft)}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9AA3"/><stop offset="1" stop-color="#FFE3E5"/></linearGradient>
+      <linearGradient id="gB" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC9B9"/><stop offset="1" stop-color="#FFF1EE"/></linearGradient>
+      <filter id="soft" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1400" height="1400"><feGaussianBlur stdDeviation="26"/></filter>
+    </defs>
+    <g filter="url(#soft)" opacity=".85" transform="rotate(-28 500 500)">
+      <g transform="translate(-22,-8)">
+        <path d="M500 100 A400 400 0 0 1 500 900 A200 200 0 0 1 500 500 A200 200 0 0 0 500 100Z" fill="url(#gA)"/>
+        <circle cx="500" cy="300" r="58" fill="#FFEBEC"/>
+      </g>
+      <g transform="translate(22,8)">
+        <path d="M500 100 A400 400 0 0 0 500 900 A200 200 0 0 0 500 500 A200 200 0 0 1 500 100Z" fill="url(#gB)"/>
+        <circle cx="500" cy="700" r="58" fill="#FF8E9A"/>
+      </g>
+    </g>
+  </svg>
+</div>
+
+<div class="wrap">
+  <header class="top">
+    <p class="eyebrow">Value Bridge</p>
+    <h1>The Process Receipt</h1>
+    <button type="button" class="btn" id="btn-src" aria-haspopup="dialog">Sources &amp; numbers</button>
+  </header>
+
+  <div class="layout">
+    <main class="controls" aria-label="Inputs">
+      <p class="note" id="sample-note">All figures and texts are examples. Enter your own.</p>
+
+      <section class="glass panel" aria-label="Project">
+        <div class="fields">
+          <label class="f" for="project">Project<input type="text" id="project"></label>
+          <label class="f" for="rate">Hourly rate (€)<input type="number" id="rate" min="0" step="5" inputmode="decimal"></label>
+        </div>
+      </section>
+
+      <section class="glass rows" aria-label="Building blocks">
+        <div class="rowhead" aria-hidden="true"><span></span><span>Building block</span><span>What does the client see?</span><span>Hours</span><span>Share of total work</span><span style="text-align:right">Total</span></div>
+        <div id="cards"></div>
+        <div id="custom-rows"></div>
+        <div class="sumrow" id="sumrow"></div>
+        <button type="button" class="btn add" id="btn-add">+ Add your own service</button>
+      </section>
+
+      <div class="btns">
+        <button type="button" class="btn primary" id="btn-png">Download receipt as PNG</button>
+        <button type="button" class="btn" id="btn-reset">Reset to example values</button>
+        <span class="live" id="live" role="status" aria-live="polite"></span>
+      </div>
+      <section class="glass pngbox" id="png-box" hidden>
+        <p class="hint">PNG preview, 1080 × 1350 px. If the download did not start, right-click the image and choose “Save image as…”.</p>
+        <img id="png-img" alt="The receipt as a PNG image, 1080 by 1350 pixels">
+      </section>
+      <p class="hint">Total work = visible hours ÷ share. Price = total work × hourly rate. An estimate, not a quote. Inputs stay in your browser.</p>
+    </main>
+
+    <aside class="stage" aria-label="Receipt">
+      <div class="receipt"><div id="r-head"></div><div class="r-scroll" id="receipt" tabindex="0" role="region" aria-label="Receipt items, scrollable"></div><div id="r-foot"></div></div>
+    </aside>
+  </div>
+  <p class="lede end">For each building block: what the client sees, and what share of the whole work that is. The receipt shows what sits behind it.</p>
+</div>
+
+<div class="overlay" id="src-overlay" hidden>
+  <div class="glass sheet" role="dialog" aria-modal="true" aria-labelledby="src-title">
+    <div class="sheet-head"><h2 id="src-title">Sources &amp; numbers</h2><button type="button" class="btn" id="src-close">Close</button></div>
+    <div id="src-body"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- Data and calculation ---------- */
+const ELEMS=[
+  {design:'Discovery',market:'Discovery phase',sub:'Risk clarification before delivery',
+   say:'Before delivery starts, it is clear whether the direction holds.',visible:'Findings report',h:6,share:30},
+  {design:'Framing',market:'Strategy',sub:'Problem definition and frame for action',
+   say:'Strategy keeps budget from flowing in the wrong direction.',visible:'Problem definition',h:4,share:40},
+  {design:'Facilitation',market:'Buy-in & adoption',sub:'Workshop formats incl. preparation and follow-up',
+   say:'Those who helped build the solution carry it forward.',visible:'Workshop',h:4,share:20},
+  {design:'Relationship & process work',market:'Stakeholder management',sub:'Ongoing support throughout the project',
+   say:'Early alignment prevents late conflicts and costly approval loops.',visible:'Alignment rounds',h:3,share:25},
+  {design:'Reflection',market:'Quality assurance & learning',sub:'Documenting and reviewing decisions',
+   say:'Decisions stay traceable, insights stay usable in the project.',visible:'Closing conversation',h:2,share:25,draft:true}
+];
+function defaults(){
+  return {project:'Example project',rate:70,rows:ELEMS.map(e=>({on:true,visible:e.visible,h:e.h,share:e.share})),custom:[]};
+}
+function calc(st){
+  const rate=Math.max(0,st.rate);
+  const mk=(e,r,i)=>{
+    const share=Math.min(100,Math.max(5,r.share))/100;
+    const vis=Math.max(0,r.h);
+    const total=vis/share;
+    return {i,e,r,on:r.on,vis,share,total,price:total*rate,visPrice:vis*rate};
+  };
+  const lines=ELEMS.map((e,i)=>mk(e,st.rows[i],i)).concat(
+    (st.custom||[]).map((r,j)=>mk({market:r.name||'Your own service',sub:'',design:'',say:'',custom:true},r,'c'+j)));
+  const on=lines.filter(l=>l.on);
+  const visSum=on.reduce((a,l)=>a+l.visPrice,0);
+  const sum=on.reduce((a,l)=>a+l.price,0);
+  const visH=on.reduce((a,l)=>a+l.vis,0);
+  const totH=on.reduce((a,l)=>a+l.total,0);
+  return {lines,on,visSum,hidden:sum-visSum,sum,visH,totH,hidH:totH-visH,hiddenShare:sum>0?(sum-visSum)/sum:0};
+}
+//__DOM__
+(function(){
+'use strict';
+const $=(s,el)=>(el||document).querySelector(s);
+const KEY='valuebridge.receipt.v2';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const eur=n=>'€'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const hrs=n=>n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+const today=new Date().toLocaleDateString('en-GB');
+let st=defaults();
+
+function load(){try{const raw=localStorage.getItem(KEY);return raw?JSON.parse(raw):null;}catch(e){return null;}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
+function merge(saved){
+  if(!saved||typeof saved!=='object')return false;
+  const d=defaults();
+  if(typeof saved.project==='string')d.project=saved.project;
+  if(isFinite(saved.rate))d.rate=+saved.rate;
+  if(Array.isArray(saved.rows)&&saved.rows.length===ELEMS.length){
+    d.rows=saved.rows.map((r,i)=>({
+      on:r.on!==false,
+      visible:typeof r.visible==='string'?r.visible:ELEMS[i].visible,
+      h:isFinite(r.h)?+r.h:ELEMS[i].h,
+      share:isFinite(r.share)?+r.share:ELEMS[i].share
+    }));
+  }
+  if(Array.isArray(saved.custom))d.custom=saved.custom.slice(0,12).map(r=>({on:r.on!==false,name:typeof r.name==='string'?r.name:'',visible:typeof r.visible==='string'?r.visible:'',h:isFinite(r.h)?+r.h:2,share:isFinite(r.share)?+r.share:50}));
+  st=d;return true;
+}
+
+/* Rows */
+function rowHtml(k,e,custom){
+  const label=custom?'your own service':e.design;
+  const nameCell=custom
+    ?`<div class="name"><input type="text" id="n-${k}" placeholder="Name of the service" aria-label="Name of the service"><button type="button" class="del" data-del="${k.slice(1)}">remove</button></div>`
+    :`<div class="name"><strong>${esc(e.design)}</strong><span class="market">→ ${esc(e.market)}</span>${e.draft?'<span class="tag">Draft</span>':''}</div>`;
+  return `<div class="row" id="card-${k}">
+  <label class="check" title="On the receipt"><input type="checkbox" id="on-${k}" aria-label="${esc(label)} on the receipt"></label>
+  ${nameCell}
+  <input type="text" id="v-${k}" aria-label="What does the client see? (${esc(label)})">
+  <input type="number" id="h-${k}" min="0" step="0.5" inputmode="decimal" aria-label="Visible hours (${esc(label)})">
+  <span class="range"><input type="range" id="s-${k}" min="5" max="100" step="5" aria-label="Share of total work (${esc(label)})"><output id="so-${k}" for="s-${k}"></output></span>
+  <span class="calc-note" id="cn-${k}"></span>
+</div>`;
+}
+$('#cards').innerHTML=ELEMS.map((e,i)=>rowHtml(String(i),e,false)).join('');
+function renderCustom(){
+  $('#custom-rows').innerHTML=st.custom.map((r,j)=>rowHtml('c'+j,null,true)).join('');
+  st.custom.forEach((r,j)=>{
+    $('#on-c'+j).checked=r.on;$('#n-c'+j).value=r.name;$('#v-c'+j).value=r.visible;$('#h-c'+j).value=r.h;$('#s-c'+j).value=r.share;
+  });
+}
+function fillInputs(){
+  $('#project').value=st.project;
+  $('#rate').value=st.rate;
+  renderCustom();
+  ELEMS.forEach((e,i)=>{
+    const r=st.rows[i];
+    $('#on-'+i).checked=r.on;$('#v-'+i).value=r.visible;$('#h-'+i).value=r.h;$('#s-'+i).value=r.share;
+  });
+}
+const num=el=>{const n=parseFloat(String(el.value).replace(',','.'));return isFinite(n)?n:0;};
+function readInputs(){
+  st.project=$('#project').value;
+  st.rate=num($('#rate'));
+  ELEMS.forEach((e,i)=>{
+    st.rows[i]={on:$('#on-'+i).checked,visible:$('#v-'+i).value,h:num($('#h-'+i)),share:num($('#s-'+i))};
+  });
+  st.custom=st.custom.map((_,j)=>({on:$('#on-c'+j).checked,name:$('#n-c'+j).value,visible:$('#v-c'+j).value,h:num($('#h-c'+j)),share:num($('#s-c'+j))}));
+}
+
+/* Barcode */
+function barcode(seed){
+  let s=(Math.floor(seed)%2147483646)+1;
+  const bars=[];let x=0;
+  while(x<196){
+    s=(s*48271)%2147483647;
+    const w=1+(s%3),gap=1+((s>>3)%2);
+    bars.push('<rect x="'+x+'" y="0" width="'+w+'" height="36"/>');
+    x+=w+gap;
+  }
+  return '<svg class="barcode" viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden="true">'+bars.join('')+'</svg>';
+}
+
+function receiptHtml(c){
+  const items=c.on.map(l=>{
+    const e=l.e,r=l.r;
+    return `<div class="item">
+  <div class="line strong"><span>${esc(e.market)}</span><span class="dots"></span><span class="amt">${eur(l.price)}</span></div>
+  ${e.sub?`<div class="meta">${esc(e.sub)}</div>`:''}
+  <div class="meta">${e.design?'('+esc(e.design)+') · ':''}visible: ${esc(r.visible||'–')}</div>
+  <div class="meta">${hrs(l.vis)} h ÷ ${Math.round(l.share*100)}% = ${hrs(l.total)} h</div>
+  ${e.say?`<div class="say">→ ${esc(e.say)}${e.draft?' *':''}</div>`:''}
+</div>`;
+  }).join('');
+  const anyDraft=c.on.some(l=>l.e.draft);
+  const pct=Math.round(c.hiddenShare*100);
+  return {
+    head:`<div class="r-title">VALUE BRIDGE</div>
+<div class="r-sub">PROCESS RECEIPT</div>
+<div class="r-meta"><span>${esc(st.project||'–')}</span><span>${today}</span><span>${eur(Math.max(0,st.rate))}/h</span></div>
+<hr class="sep">`,
+    body:items||'<p class="empty">No building block on the receipt.</p>',
+    foot:`<hr class="sep solid">
+<div class="sum-block">
+  <div class="line"><span>Visible to client · ${hrs(c.visH)} h</span><span class="dots"></span><span class="amt">${eur(c.visSum)}</span></div>
+  <div class="line"><span>Behind it · ${hrs(c.hidH)} h</span><span class="dots"></span><span class="amt">${eur(c.hidden)}</span></div>
+  <div class="line grand"><span>TOTAL (NET)</span><span class="dots"></span><span class="amt">${eur(c.sum)}</span></div>
+</div>
+<p class="r-msg">${c.sum>0?pct+'% of the work sits behind what the client sees.':'No figures on the receipt yet.'}</p>
+${barcode(c.sum*100+c.on.length)}
+<p class="r-foot">Estimate, not a quote${anyDraft?' · * text still a draft':''}</p>`
+  };
+}
+
+/* PNG export: draws the receipt on a 1080 x 1350 canvas, white background, scaled to fit */
+function renderPng(c){
+  const CW=1080,CH=1350,W=448,PX=18,IW=W-2*PX,FM='"Courier New",Courier,ui-monospace,monospace';
+  const INK='#1B1B1A',SOFT='#6B6A63',PAPER='#F8F8F5';
+  const m=document.createElement('canvas').getContext('2d');
+  const font=(px,b)=>(b?'bold ':'')+px+'px '+FM;
+  const wrap=(text,px,b,width,indent)=>{
+    m.font=font(px,b);const out=[];let cur='';
+    String(text).split(' ').forEach(w=>{
+      const t=cur?cur+' '+w:w,lim=width-(out.length?indent:0);
+      if(m.measureText(t).width>lim&&cur){out.push(cur);cur=w;}else cur=t;
+    });
+    if(cur)out.push(cur);return out;
+  };
+  const ops=[];let y=20;
+  const text=(t,x,yy,px,o)=>{o=o||{};ops.push(g=>{g.font=font(px,o.b);g.fillStyle=o.color||INK;g.textAlign=o.align||'left';g.textBaseline='middle';
+    if('letterSpacing' in g)g.letterSpacing=o.ls||'0px';g.fillText(t,x,yy);if('letterSpacing' in g)g.letterSpacing='0px';});};
+  const dots=(x1,x2,yy,color)=>{if(x2-x1<6)return;ops.push(g=>{g.save();g.strokeStyle=color||INK;g.globalAlpha=.5;g.lineWidth=1;g.setLineDash([1,2]);g.beginPath();g.moveTo(x1,yy);g.lineTo(x2,yy);g.stroke();g.restore();});};
+  const centered=(t,px,color,ls,b)=>{const lh=px*1.35;text(t,W/2,y+lh/2,px,{align:'center',color,ls,b:!!b});y+=lh;};
+  const leader=(l,a,px,b,color,xl,xr)=>{
+    const lh=px*1.35;m.font=font(px,b);
+    const lw=m.measureText(l).width,aw=m.measureText(a).width;
+    text(l,xl,y+lh/2,px,{b,color});text(a,xr,y+lh/2,px,{b,color,align:'right'});
+    dots(xl+lw+6,xr-aw-6,y+lh/2+px*.42,color);y+=lh;
+  };
+  const sep=(solid)=>{y+=8;const yy=y;ops.push(g=>{g.save();g.strokeStyle=INK;g.globalAlpha=solid?1:.6;g.lineWidth=1;g.setLineDash(solid?[]:[4,3]);g.beginPath();g.moveTo(PX,yy+.5);g.lineTo(W-PX,yy+.5);g.stroke();g.restore();});y+=1+8;};
+
+  centered('VALUE BRIDGE',16,INK,'3.5px',true);
+  centered('PROCESS RECEIPT',11,SOFT,'2px');
+  y+=6;centered([st.project||'–',today,eur(Math.max(0,st.rate))+'/h'].join('   '),11,SOFT);
+  sep(false);
+  if(!c.on.length){y+=18;centered('No building block on the receipt.',11,SOFT);y+=18;}
+  c.on.forEach(l=>{
+    const e=l.e,r=l.r;
+    leader(e.market,eur(l.price),12,true,INK,PX,W-PX);
+    const small=t=>wrap(t,11,false,IW,0).forEach(ln=>{text(ln,PX,y+11*1.35/2,11,{color:SOFT});y+=11*1.35;});
+    if(e.sub)small(e.sub);
+    small((e.design?'('+e.design+') · ':'')+'visible: '+(r.visible||'–'));
+    small(hrs(l.vis)+' h ÷ '+Math.round(l.share*100)+'% = '+hrs(l.total)+' h');
+    if(e.say){y+=1;wrap('→ '+e.say+(e.draft?' *':''),11,false,IW,12).forEach((ln,i)=>{text(ln,PX+(i?12:0),y+11*1.35/2,11,{});y+=11*1.35;});}
+    y+=7;
+  });
+  sep(true);
+  leader('Visible to client · '+hrs(c.visH)+' h',eur(c.visSum),12,false,INK,PX,W-PX);y+=3;
+  leader('Behind it · '+hrs(c.hidH)+' h',eur(c.hidden),12,false,INK,PX,W-PX);y+=3;
+  y+=6;
+  const gy=y,gh=14*1.35+10;
+  ops.push(g=>{g.fillStyle=INK;g.fillRect(PX,gy,IW,gh);});
+  y+=5;leader('TOTAL (NET)',eur(c.sum),14,true,PAPER,PX+8,W-PX-8);y+=5;
+  y+=8;centered(c.sum>0?Math.round(c.hiddenShare*100)+'% of the work sits behind what the client sees.':'No figures on the receipt yet.',11,INK);
+  y+=8;
+  const by=y,seed=c.sum*100+c.on.length;
+  ops.push(g=>{let q=(Math.floor(seed)%2147483646)+1,x=0;g.fillStyle=INK;
+    while(x<196){q=(q*48271)%2147483647;const w=1+(q%3),gap=1+((q>>3)%2);g.fillRect(PX+x*IW/200,by,w*IW/200,28);x+=w+gap;}});
+  y+=28+2;
+  y+=6;centered('Estimate, not a quote'+(c.on.some(l=>l.e.draft)?' · * text still a draft':''),10,SOFT,'.4px');
+  const H=y+14;
+
+  const cv=document.createElement('canvas');cv.width=CW;cv.height=CH;
+  const g=cv.getContext('2d');
+  g.fillStyle='#FFFFFF';g.fillRect(0,0,CW,CH);
+  const sc=Math.min(760/W,(CH-180)/(H+16));
+  g.save();g.translate((CW-W*sc)/2,(CH-H*sc)/2);g.scale(sc,sc);
+  g.beginPath();g.moveTo(0,0);
+  for(let x=0;x<W;x+=16){g.lineTo(x+8,-8);g.lineTo(x+16,0);}
+  g.lineTo(W,H);
+  for(let x=W;x>0;x-=16){g.lineTo(x-8,H+8);g.lineTo(x-16,H);}
+  g.closePath();
+  g.save();g.shadowColor='rgba(130,30,45,.22)';g.shadowBlur=50;g.shadowOffsetY=18;g.fillStyle=PAPER;g.fill();g.restore();
+  g.fillStyle=PAPER;g.fill();
+  ops.forEach(op=>op(g));
+  g.restore();
+  return cv;
+}
+function pngUrl(){return renderPng(calc(st)).toDataURL('image/png');}
+function refreshPreview(){if(!$('#png-box').hidden)$('#png-img').src=pngUrl();}
+
+function update(){
+  const c=calc(st);
+  const rh=receiptHtml(c);
+  $('#r-head').innerHTML=rh.head;$('#receipt').innerHTML=rh.body;$('#r-foot').innerHTML=rh.foot;
+  $('#sumrow').innerHTML='<span>Client sees <b>'+hrs(c.visH)+' h</b></span><span>Behind it <b>'+hrs(c.hidH)+' h</b></span><span>Total <b>'+hrs(c.totH)+' h</b></span>';
+  c.lines.forEach(l=>{
+    $('#so-'+l.i).textContent=Math.round(l.share*100)+'%';
+    $('#card-'+l.i).classList.toggle('off',!l.on);
+    $('#cn-'+l.i).textContent=hrs(l.total)+' h';
+  });
+}
+
+let flashT=null;
+function flash(m){const l=$('#live');l.textContent=m;clearTimeout(flashT);flashT=setTimeout(()=>{l.textContent='';},3000);}
+/* Events */
+function onChange(){readInputs();update();save();refreshPreview();$('#sample-note').hidden=true;}
+document.addEventListener('input',ev=>{if(ev.target.matches('input'))onChange();});
+$('#btn-add').addEventListener('click',()=>{
+  if(st.custom.length>=12){flash('Maximum of 12 own services.');return;}
+  readInputs();st.custom.push({on:true,name:'',visible:'',h:2,share:50});
+  renderCustom();update();save();refreshPreview();$('#sample-note').hidden=true;
+  const f=$('#n-c'+(st.custom.length-1));if(f)f.focus();
+});
+document.addEventListener('click',ev=>{
+  const d=ev.target.closest&&ev.target.closest('[data-del]');if(!d)return;
+  readInputs();st.custom.splice(+d.dataset.del,1);
+  renderCustom();update();save();refreshPreview();
+});
+$('#btn-png').addEventListener('click',async()=>{
+  const cv=renderPng(calc(st));
+  const url=cv.toDataURL('image/png');
+  $('#png-img').src=url;$('#png-box').hidden=false;
+  const name=(st.project||'receipt').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'receipt';
+  const file='value-bridge-'+name+'.png';
+  /* In the Claude viewer, saving goes through its own dialog. As a standalone .html file, a normal download link works. */
+  let host=null;
+  try{host=(window.claude&&window.claude.use)?await window.claude.use('downloads'):null;}catch(e){host=null;}
+  if(host){
+    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+    try{await host.save({filename:file,data:blob});flash('PNG saved');}
+    catch(e){flash(e&&e.code==='declined'?'Save cancelled.':'Save not possible here. Right-click the preview instead.');}
+    return;
+  }
+  const a=document.createElement('a');a.href=url;a.download=file;
+  document.body.appendChild(a);a.click();a.remove();
+  flash('PNG created');
+});
+$('#btn-reset').addEventListener('click',()=>{
+  st=defaults();fillInputs();update();save();refreshPreview();$('#sample-note').hidden=false;
+});
+
+/* Sources: what the pricing logic rests on. Shown on request, never on the receipt. */
+const SOURCES=[
+ {sec:'Market side: how clients think and pay',items:[
+  {t:'Why clients undervalue graphic design and how to persuade them otherwise',by:'Creative Boom',url:'https://creativeboom.com/tips/why-clients-undervalue-graphic-design-and-how-to-persuade-them-otherwise',tags:['Trade article'],
+   pts:['Clients often buy finished assets or day rates and do not see the research, strategy and refinement behind them.','They underestimate time: a simple result can look like it took little effort.','Designers are often priced on time and materials, which makes them easy to swap for cheaper suppliers.','Recommended: explain the process early and show the work behind the result.'],
+   use:'Why a receipt that only shows visible hours hides most of the work.'},
+  {t:'How to price design work: stop charging for time and focus on value',by:'UX Collective (uxdesign.cc)',url:'https://uxdesign.cc/how-to-price-design-work-stop-charging-for-time-and-focus-on-value-800fbc2a9b27',tags:['Opinion piece','Illustrative numbers'],
+   pts:['Hourly pricing rewards slowness and penalises efficiency.','Worked example: 20 h estimate, $2,000 budget. Freelancer A at $50/h takes 40 h and earns $2,000. Freelancer B at $100/h takes 15 h and earns $1,500, an effective $100/h.','Value example: a website expected to add $100,000 revenue priced at 20%, i.e. $20,000.','Quoting a breakdown of services with a rate invites negotiation down.'],
+   use:'Why time-only billing undervalues process and speed. The numbers are the author’s examples, not measurements.'},
+  {t:'Is the AI premium or the AI discount winning? (two-track freelance market)',by:'9am.works Freelancer Academy',url:'https://www.9am.works/freelancer-academy/blog/ai-premium-or-ai-discount-two-track-freelance-market',tags:['Secondary source','Figures not checked at origin'],
+   pts:['Core advice: “Sell judgment, not speed.” If you bill hourly and get faster, the time saved goes to the client.','Upwork Future Workforce Index 2026: complex AI-augmented work earned 45% more in Q1 2026 than a year earlier; low-complexity AI execution fell 28%; generative/creative production contract starts rose 90% while earnings per contract fell 13%.','PwC 2026 Global AI Jobs Barometer: overall AI wage premium 62%, up from 57%.','Freelancer-Kompass 2026 (freelancermap, 1,392 freelancers, DACH): 85% use AI tools, 59% have not fully automated a single task, 10% feel very well prepared.'],
+   use:'Why judgment-heavy process work holds its value while easy-to-compare execution loses it. The figures are quoted from the original reports by a training blog.'},
+  {t:'AI prompts clients to question expert fees, report finds',by:'IT Brief NZ, on the Teamwork.com Client Work Report',url:'https://itbrief.co.nz/story/ai-prompts-clients-to-question-expert-fees-report-finds',tags:['Vendor report'],
+   pts:['33% of respondents believe clients now see AI as a way to bring work in-house instead of hiring specialists (survey of 1,000+ senior business leaders).','Clients increasingly expect AI-assisted work to be cheaper and faster.'],
+   use:'Why the pressure on fees is real. Teamwork.com sells project management software, so read it as an interested party.'},
+  {t:'Kalkulation und Honorar (Calculation and fees)',by:'WKO Austria',url:'https://www.wko.at/branchen/w/information-consulting/werbung-marktkommunikation/kalkulation-und-honorar.html',tags:['Austria','2018'],
+   pts:['In some areas, fees are up to 40% lower than in 2007, adjusted for inflation.','Three in ten self-employed designers earn less than €20,000 gross per year (survey).','Asks for fee calculation on a sound business basis but does not describe phases or a method.'],
+   use:'Context for how thin fees are. Old and Austrian, so not a benchmark for your rate.'},
+  {t:'Stellungnahme zur DIW-Econ-Studie (statement on the DIW Econ study)',by:'AGD, Allianz deutscher Designer',url:'https://agd.de/wp-content/uploads/2026/01/AGD_Stellungnahme_DIWEcon.pdf',tags:['Germany','2026','Position paper'],
+   pts:['Flat-fee buyouts are “the rule for a long time”; full, unlimited rights transfer is customary.','Design creates lasting structures; the economic value often arises after commissioning, through scaling, reuse and updates.','Designers mostly negotiate alone, against standard contracts from large clients.','Names no fee amounts or income figures.'],
+   use:'Why one-off flat fees do not match the value design creates over time.'},
+  {t:'ICoD position on speculative work',by:'International Council of Design',url:'https://www.theicod.org/resources/icod-position',tags:['Professional body'],
+   pts:['Unpaid speculative work skips client interaction and research: “an important part of the initial research and discovery phase is eliminated.”','Free work “drives down the going rate for design work.”','Appropriate pay builds trust and encourages clients to invest their own time, which improves results.'],
+   use:'Why Discovery is a billable building block and not a free extra.'}
+ ]},
+ {sec:'Designer side: roles, capabilities and values',items:[
+  {t:'Enabling regenerative transitions: what can design offer?',by:'University of Technology Sydney (practice-based case study, New South Wales, ten working groups)',url:'https://opus.cloud1.lib.uts.edu.au/bitstream/10453/183165/3/Enabling%20Regenerative%20Transitions_%20What%20Can%20Design%20Offer.pdf',tags:['Academic'],
+   pts:['Roles: creative and generative work, integrative work, holding process, producing propositions, facilitating shared inquiry.','Capabilities: relationship-building, empathy, discovery research, systems sensemaking, facilitation, framing, futuring, reflexivity.','Does not discuss how this work is funded, valued or paid.'],
+   use:'Main source for the vocabulary of the five building blocks: Discovery, Framing, Facilitation, relationship and process work, Reflection.'},
+  {t:'Brave new worlds: transitions in design practice',by:'Yee, Jefferies & Tan, ServDes 2014 (25 agencies, 5 organisations, 12 academics)',url:'https://researchportal.northumbria.ac.uk/en/publications/brave-new-worlds-transitions-in-design-practice/',tags:['Academic','2014'],
+   pts:['Four transitions: wider designer roles (facilitator, educator, entrepreneur), more collaboration, diversified business models, demonstrating value.','Designers are expected to “externalise and demonstrate value quickly, clearly and convincingly.”'],
+   use:'Why showing the value of process is part of the job, which is what the receipt does.'},
+  {t:'From designing things to designing change',by:'UX Collective (uxdesign.cc)',url:'https://uxdesign.cc/from-designing-things-to-designing-change-c8b4f6b130f3',tags:['Essay'],
+   pts:['Roles: facilitator, protector, collaborator; co-design means designing “with” and “by” people.','Names the tension: much design “centers clients’ wants over community needs.”','Many executives do not understand what design leadership does.'],
+   use:'The values side of the conflict between market and transformative practice.'},
+  {t:'DRS 2026 editorial: values in socially engaged design',by:'Design Research Society, DRS 2026 (24 selected papers)',url:'https://dl.designresearchsociety.org/drs-conference-papers/drs2026/editorials/38/',tags:['Academic','Abstract only'],
+   pts:['Ethics as “an invitation to care”; values as a central construct.','Contributions cluster around power, methods, dignity and care.','Context, relationality and reflexivity are stressed as essential.'],
+   use:'Why relationship work and reflection count as design work. Read from the abstract only.'},
+  {t:'How design shapes our systems of value and knowledge',by:'Metadesign Network (Medium)',url:'https://medium.com/metadesign-network/how-design-shapes-our-systems-of-value-and-knowledge-48bbe1607537',tags:['Essay'],
+   pts:['Corporations tend to value design for winning competition and driving consumption, measured by profit.','Designers value their work for creating meaning and beneficial change.','Balancing profit and ethical impact can feel nearly opposed.'],
+   use:'Names the gap the tool tries to bridge.'}
+ ]}
+];
+function srcHtml(){
+  const head=`<h3>What is from sources, and what is not</h3>
+<ul class="src-note">
+<li><b>From sources:</b> the five building blocks (Discovery, Framing, Facilitation, relationship and process work, Reflection) and the reasons clients under-see process.</li>
+<li><b>Not from any source:</b> the market names and one-line translations on the receipt are a working translation. The formula (total work = visible hours ÷ share) is this tool’s own logic.</li>
+<li><b>Your own input:</b> hours, shares and hourly rate are example values. No source provides them. In the project this was built from, the workshop was roughly 20% of the total work.</li>
+<li><b>Handle with care:</b> several figures are secondary, vendor-made or old. Check the original before quoting them to a client.</li></ul>`;
+  const body=SOURCES.map(g=>`<h3>${esc(g.sec)}</h3>`+g.items.map(it=>`<article class="src">
+  <h4><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.t)}</a></h4>
+  <div class="src-by"><span>${esc(it.by)}</span>${it.tags.map(t=>'<span class="chip">'+esc(t)+'</span>').join('')}</div>
+  <ul>${it.pts.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>
+  <p class="src-use"><b>Used for:</b> ${esc(it.use)}</p>
+</article>`).join('')).join('');
+  const more=`<h3>Also found, not read in full</h3><p class="src-use">Search results pointed to the WEF Future of Jobs Report 2025, LinkedIn Skills on the Rise 2026, Figma’s State of the Designer and Hiring reports 2026 and the McKinsey Design Index 2018. No numbers were taken from them.</p>`;
+  return head+body+more;
+}
+let srcOpener=null;
+function openSrc(){
+  srcOpener=document.activeElement;
+  $('#src-body').innerHTML=srcHtml();
+  $('#src-overlay').hidden=false;
+  $('.sheet').scrollTop=0;
+  $('#src-close').focus();
+}
+function closeSrc(){
+  $('#src-overlay').hidden=true;
+  if(srcOpener&&srcOpener.focus)srcOpener.focus();
+}
+$('#btn-src').addEventListener('click',openSrc);
+$('#src-close').addEventListener('click',closeSrc);
+$('#src-overlay').addEventListener('click',ev=>{if(ev.target.id==='src-overlay')closeSrc();});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('#src-overlay').hidden)closeSrc();});
+
+/* Start */
+const saved=load();
+if(merge(saved))$('#sample-note').hidden=true;
+fillInputs();
+update();
+})();
+</script>
+</body>
+</html>
