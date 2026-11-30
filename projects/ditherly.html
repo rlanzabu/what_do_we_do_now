@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ditherly</title>
+<style>
+  :root {
+    --bg: #e8e7e3;
+    --card: #ffffff;
+    --ink: #151515;
+    --muted: #8a877f;
+    --line: #e6e4df;
+    --soft: #f3f2ef;
+    --radius: 22px;
+    --radius-sm: 12px;
+    --gap: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+
+  /* ---------- Layout ---------- */
+  .app {
+    height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 344px;
+    gap: var(--gap);
+    padding: var(--gap);
+  }
+  .stage {
+    position: relative;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    overflow: visible;
+  }
+  .stage.dragover { outline: 2px dashed var(--ink); outline-offset: -10px; }
+  #canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 40px rgba(0,0,0,.10);
+    image-rendering: pixelated;
+  }
+  .chip {
+    position: absolute;
+    top: 16px; left: 16px;
+    padding: 6px 12px;
+    background: var(--card);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--muted);
+    box-shadow: 0 1px 2px rgba(0,0,0,.05);
+    font-variant-numeric: tabular-nums;
+  }
+  .empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .empty button {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 28px 36px;
+    border: 1.5px dashed #cfccc5;
+    border-radius: var(--radius);
+    background: rgba(255,255,255,.85);
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  .empty button:hover { border-color: var(--ink); color: var(--ink); }
+  .empty strong { color: var(--ink); font-size: 15px; font-weight: 600; }
+  .hidden { display: none !important; }
+  .toast {
+    position: absolute;
+    left: 50%; bottom: 20px;
+    max-width: min(460px, calc(100% - 32px));
+    padding: 12px 16px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 13px;
+    border-radius: 14px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.2);
+    transform: translate(-50%, 12px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Panel (bento) ---------- */
+  .panel {
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--gap);
+    align-content: start;
+    scrollbar-width: thin;
+  }
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .span2 { grid-column: span 2; }
+  .card.dark { background: var(--ink); color: #fff; }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .value {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    background: var(--soft);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 9px;
+    background:
+      conic-gradient(#fff 25%, transparent 0 50%, #fff 0 75%, transparent 0) 0 0 / 10px 10px,
+      #3a3a3a;
+  }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  .brand p { margin: 0; font-size: 12px; color: #a9a7a1; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 42px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-weight: 600;
+    transition: transform .08s, opacity .15s, background .15s;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-light { background: #fff; color: var(--ink); }
+  .btn-ghost { background: #2c2c2c; color: #fff; }
+  .btn-ghost:hover { background: #383838; }
+  .btn-soft { background: var(--soft); color: var(--ink); width: 100%; }
+  .btn-soft:hover { background: #ebe9e5; }
+  .btn svg { width: 16px; height: 16px; }
+
+  /* Segmented */
+  .seg {
+    display: grid;
+    gap: 4px;
+    padding: 4px;
+    background: var(--soft);
+    border-radius: 14px;
+  }
+  .seg.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .seg.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .seg button {
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+    padding: 8px 4px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: background .15s, color .15s;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] {
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .seg canvas { width: 32px; height: 32px; border-radius: 6px; image-rendering: pixelated; }
+
+  /* Stepper */
+  .stepper {
+    display: grid;
+    grid-template-columns: 36px 1fr 36px;
+    align-items: center;
+    background: var(--soft);
+    border-radius: 14px;
+    padding: 4px;
+  }
+  .stepper button {
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06);
+  }
+  .stepper button:disabled { opacity: .35; cursor: not-allowed; }
+  .stepper output {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .hint { margin-top: 8px; font-size: 11px; color: var(--muted); text-align: center; }
+
+  /* Range */
+  .range-row + .range-row { margin-top: 16px; }
+  .range-row .card-head { margin-bottom: 8px; }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 28px;
+    background: transparent;
+    cursor: pointer;
+    --p: 50%;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--ink) var(--p), #e4e2dd var(--p));
+  }
+  input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: #e4e2dd; }
+  input[type="range"]::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--ink); }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px; height: 20px;
+    margin-top: -7px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid var(--ink);
+    box-shadow: 0 1px 4px rgba(0,0,0,.15);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid var(--ink);
+  }
+  input[type="range"]:focus-visible { outline: none; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(0,0,0,.12); }
+
+  /* Switch */
+  .switch { position: relative; width: 44px; height: 26px; flex: none; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch span {
+    position: absolute; inset: 0;
+    background: #dcdad4;
+    border-radius: 999px;
+    transition: background .2s;
+  }
+  .switch span::after {
+    content: "";
+    position: absolute; top: 3px; left: 3px;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    transition: transform .2s;
+  }
+  .switch input:checked + span { background: var(--ink); }
+  .switch input:checked + span::after { transform: translateX(18px); }
+  .switch input:focus-visible + span { box-shadow: 0 0 0 4px rgba(0,0,0,.12); }
+
+  /* Mono colours */
+  .mono-body { transition: opacity .2s; }
+  .mono-body.off { opacity: .4; pointer-events: none; }
+  .color-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .color-field {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 10px 6px 6px;
+    background: var(--soft);
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .color-field input[type="color"] {
+    -webkit-appearance: none; appearance: none;
+    width: 30px; height: 30px;
+    padding: 0; border: 0;
+    border-radius: 8px;
+    background: none;
+    cursor: pointer;
+    flex: none;
+  }
+  .color-field input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  .color-field input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(0,0,0,.12); border-radius: 8px; }
+  .color-field input[type="color"]::-moz-color-swatch { border: 1px solid rgba(0,0,0,.12); border-radius: 8px; }
+  .color-field small { display: block; font-size: 11px; color: var(--muted); line-height: 1.1; }
+  .color-field code { font: 600 12px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; }
+  .mono-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .mini {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 32px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--soft);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mini:hover { background: #ebe9e5; }
+  .mini svg { width: 14px; height: 14px; }
+  .preset-group { margin-top: 14px; }
+  .sub { display: block; margin-bottom: 6px; font-size: 11px; color: var(--muted); }
+  .presets { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .preset {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 9px;
+    border: 1px solid rgba(0,0,0,.1);
+    cursor: pointer;
+    padding: 0;
+    transition: transform .1s;
+  }
+  .preset:hover { transform: translateY(-1px); }
+  .preset[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  button:focus-visible { outline: 2px solid #4b7bff; outline-offset: 2px; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 860px) {
+    .app { height: auto; min-height: 100vh; grid-template-columns: 1fr; }
+    .stage { height: 70vh; padding: 16px; }
+    .panel { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <!-- Canvas stage -->
+  <section class="stage" id="stage" aria-label="Canvas preview">
+    <canvas id="canvas" width="1080" height="1350" aria-label="Dithered image canvas"></canvas>
+    <div class="chip" id="chip">1080 × 1350 px</div>
+    <div class="empty" id="empty">
+      <button type="button" id="emptyUpload">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+        <strong>Upload an image</strong>
+        <span>or drop / paste it here</span>
+      </button>
+    </div>
+    <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
+  </section>
+
+  <!-- Tool menu -->
+  <aside class="panel" aria-label="Tools">
+    <div class="card dark span2">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>Ditherly</h1>
+          <p>Ordered Bayer dithering</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="uploadBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
+          Upload
+        </button>
+        <button type="button" class="btn btn-light" id="exportBtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>
+          Export PNG
+        </button>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+    </div>
+
+    <div class="card span2">
+      <div class="card-head"><span class="label">Style</span><span class="value" id="styleValue">Bayer 4×4</span></div>
+      <div class="seg cols-4" id="styleSeg" role="group" aria-label="Bayer matrix size">
+        <button type="button" data-n="2" aria-pressed="false"><canvas width="16" height="16"></canvas>2×2</button>
+        <button type="button" data-n="4" aria-pressed="true"><canvas width="16" height="16"></canvas>4×4</button>
+        <button type="button" data-n="8" aria-pressed="false"><canvas width="16" height="16"></canvas>8×8</button>
+        <button type="button" data-n="16" aria-pressed="false"><canvas width="16" height="16"></canvas>16×16</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="label">Levels</span></div>
+      <div class="stepper">
+        <button type="button" id="levelsDown" aria-label="Fewer levels">−</button>
+        <output id="levelsOut" aria-live="polite">2</output>
+        <button type="button" id="levelsUp" aria-label="More levels">+</button>
+      </div>
+      <div class="hint">tones per channel</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="label">Pixel</span></div>
+      <div class="stepper">
+        <button type="button" id="pixelDown" aria-label="Smaller dots">−</button>
+        <output id="pixelOut" aria-live="polite">2</output>
+        <button type="button" id="pixelUp" aria-label="Larger dots">+</button>
+      </div>
+      <div class="hint">dot size in px</div>
+    </div>
+
+    <div class="card span2">
+      <div class="range-row">
+        <div class="card-head">
+          <label class="label" for="smooth">Smooth</label>
+          <span class="value" id="smoothVal">25%</span>
+        </div>
+        <input type="range" id="smooth" min="0" max="100" value="25">
+      </div>
+      <div class="range-row">
+        <div class="card-head">
+          <label class="label" for="brightness">Brightness</label>
+          <span class="value" id="brightnessVal">50%</span>
+        </div>
+        <input type="range" id="brightness" min="0" max="100" value="50">
+      </div>
+      <div class="range-row">
+        <div class="card-head">
+          <label class="label" for="contrast">Contrast</label>
+          <span class="value" id="contrastVal">50%</span>
+        </div>
+        <input type="range" id="contrast" min="0" max="100" value="50">
+      </div>
+    </div>
+
+    <div class="card span2">
+      <div class="card-head">
+        <label class="label" for="monoToggle">Mono</label>
+        <span class="switch"><input type="checkbox" id="monoToggle" role="switch"><span></span></span>
+      </div>
+      <div class="mono-body off" id="monoBody">
+        <div class="color-row">
+          <label class="color-field">
+            <input type="color" id="inkColor" value="#151515">
+            <span><small>Ink</small><code id="inkCode">#151515</code></span>
+          </label>
+          <label class="color-field">
+            <input type="color" id="paperColor" value="#ffffff">
+            <span><small>Paper</small><code id="paperCode">#FFFFFF</code></span>
+          </label>
+        </div>
+        <div class="mono-tools">
+          <button type="button" class="mini" id="swapBtn" title="Swap ink and paper">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
+            Swap
+          </button>
+          <button type="button" class="mini" id="complementBtn" title="Set paper to the complementary colour of the ink">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+            Complement
+          </button>
+        </div>
+        <div id="presetGroups"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="label">Fit</span></div>
+      <div class="seg cols-2" id="fitSeg" role="group" aria-label="Image fit">
+        <button type="button" data-fit="cover" aria-pressed="true">Fill</button>
+        <button type="button" data-fit="contain" aria-pressed="false">Fit</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="label">Settings</span></div>
+      <button type="button" class="btn btn-soft" id="resetBtn">Reset</button>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 1080, H = 1350;
+  const DEFAULTS = {
+    matrix: 4, levels: 2, pixel: 2,
+    brightness: 50, contrast: 50, smooth: 25,
+    mono: false, ink: '#151515', paper: '#ffffff',
+    fit: 'cover'
+  };
+  // [ink, paper] pairs
+  const PRESET_GROUPS = [
+    { name: 'Classic', items: [
+      ['#151515', '#ffffff'], ['#ffffff', '#151515'], ['#2b2b2b', '#e8e3d3'], ['#3b2a1a', '#f1e3c6'],
+      ['#0f380f', '#9bbc0f'], ['#1d2b53', '#ffccaa'], ['#0b3d2e', '#d8f3dc'], ['#4a0e2e', '#ffd6e0']
+    ]},
+    { name: 'Riso & bold', items: [
+      ['#1f3fff', '#ffffff'], ['#e2362b', '#fff3e6'], ['#00a95c', '#fff8e7'], ['#765ba7', '#f6f1e7'],
+      ['#0078bf', '#ffe800'], ['#151515', '#ffe800'], ['#ff48b0', '#151515'], ['#151515', '#ff6c2f']
+    ]},
+    { name: 'Complementary', items: [
+      ['#1f3fff', '#ff9a1f'], ['#5b2bd9', '#ffd84a'], ['#c4122f', '#2fd1a8'], ['#0f5f63', '#ff8a7a'],
+      ['#7a1fa2', '#b6f03c'], ['#0a4fa3', '#ffb36b'], ['#b0124f', '#7df0c4'], ['#14532d', '#f9a8d4']
+    ]}
+  ];
+
+  const state = { ...DEFAULTS };
+  let image = null;
+  let pending = false;
+
+  // ---------- DOM ----------
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d');
+  const work = document.createElement('canvas');
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  const fileInput = $('fileInput');
+  const stage = $('stage');
+
+  // ---------- Bayer matrices ----------
+  function bayerMatrix(n) {
+    let m = [[0]];
+    while (m.length < n) {
+      const s = m.length, next = [];
+      for (let y = 0; y < s * 2; y++) next.push(new Array(s * 2));
+      for (let y = 0; y < s; y++) {
+        for (let x = 0; x < s; x++) {
+          const v = m[y][x] * 4;
+          next[y][x] = v;
+          next[y][x + s] = v + 2;
+          next[y + s][x] = v + 3;
+          next[y + s][x + s] = v + 1;
+        }
+      }
+      m = next;
+    }
+    return m;
+  }
+  // Threshold offsets in the range (-0.5, 0.5), flattened
+  const thresholdMaps = {};
+  [2, 4, 8, 16].forEach((n) => {
+    const m = bayerMatrix(n), N = n * n, t = new Float32Array(N);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) t[y * n + x] = (m[y][x] + 0.5) / N - 0.5;
+    thresholdMaps[n] = t;
+  });
+
+  // Tiny pattern previews on the style buttons
+  document.querySelectorAll('#styleSeg canvas').forEach((c) => {
+    const n = +c.parentElement.dataset.n;
+    const m = bayerMatrix(n);
+    const size = 16;
+    c.width = size; c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const v = 255 - Math.round((m[y % n][x % n] / (n * n - 1)) * 255);
+        const i = (y * size + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  });
+
+  // ---------- Helpers ----------
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  const toHex = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+
+  // OKLab: perceptually even blending between ink and paper for the in-between levels
+  const s2l = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const l2s = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  function rgbToOklab(rgb) {
+    const [r, g, b] = rgb.map((v) => s2l(v / 255));
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [
+      0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    ];
+  }
+  function oklabToLinear([L, A, B]) {
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+    const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+    const s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    ];
+  }
+  function oklabToRgb(lab) {
+    return oklabToLinear(lab).map((v) => Math.round(Math.min(1, Math.max(0, l2s(v))) * 255));
+  }
+
+  // Complementary colour: opposite hue in OKLab (a, b negated), lightness pushed to the
+  // other side so the pair keeps tonal contrast; chroma reduced only if out of gamut.
+  function complementOf(hex) {
+    const [L, A, B] = rgbToOklab(hexToRgb(hex));
+    const Lp = L < 0.6 ? Math.max(0.86, 1 - L) : Math.min(0.32, 1 - L);
+    for (let k = 1; k >= 0; k -= 0.02) {
+      const lab = [Lp, -A * k, -B * k];
+      if (oklabToLinear(lab).every((v) => v >= -0.001 && v <= 1.001)) return toHex(oklabToRgb(lab));
+    }
+    return toHex(oklabToRgb([Lp, 0, 0]));
+  }
+
+  // Separable box blur (2 passes ≈ gaussian) on the image area only,
+  // so dither patterns form clean, even gradients instead of grainy noise.
+  function blur1D(src, dst, lines, len, lineStride, itemStride, r) {
+    const inv = 1 / (2 * r + 1);
+    for (let ln = 0; ln < lines; ln++) {
+      const base = ln * lineStride;
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let k = -r; k <= r; k++) sum += src[base + Math.min(len - 1, Math.max(0, k)) * itemStride + c];
+        for (let i = 0; i < len; i++) {
+          dst[base + i * itemStride + c] = sum * inv;
+          const add = Math.min(len - 1, i + r + 1), rem = Math.max(0, i - r);
+          sum += src[base + add * itemStride + c] - src[base + rem * itemStride + c];
+        }
+      }
+    }
+  }
+  function smoothRegion(d, w, x0, y0, x1, y1, r) {
+    const rw = x1 - x0, rh = y1 - y0;
+    if (r < 1 || rw < 2 || rh < 2) return;
+    const a = new Float32Array(rw * rh * 3), b = new Float32Array(rw * rh * 3);
+    for (let y = 0; y < rh; y++) {
+      for (let x = 0; x < rw; x++) {
+        const si = ((y + y0) * w + x + x0) * 4, di = (y * rw + x) * 3;
+        a[di] = d[si]; a[di + 1] = d[si + 1]; a[di + 2] = d[si + 2];
+      }
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      blur1D(a, b, rh, rw, rw * 3, 3, r);
+      blur1D(b, a, rw, rh, 3, rw * 3, r);
+    }
+    for (let y = 0; y < rh; y++) {
+      for (let x = 0; x < rw; x++) {
+        const si = ((y + y0) * w + x + x0) * 4, di = (y * rw + x) * 3;
+        d[si] = a[di]; d[si + 1] = a[di + 1]; d[si + 2] = a[di + 2];
+      }
+    }
+  }
+
+  function buildToneLUT() {
+    // Brightness: 0% = black, 50% = unchanged, 100% = white
+    const offset = (state.brightness - 50) / 50;
+    // Contrast: 0% = flat grey, 50% = unchanged, 100% = 4× contrast
+    const c = state.contrast;
+    const factor = c <= 50 ? c / 50 : 1 + ((c - 50) / 50) * 3;
+    const lut = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let v = i / 255;
+      v = (v - 0.5) * factor + 0.5 + offset;
+      lut[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+    return lut;
+  }
+
+  // ---------- Rendering ----------
+  function render() {
+    pending = false;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    if (!image) return;
+
+    const t0 = performance.now();
+    const p = state.pixel;
+    const w = Math.ceil(W / p), h = Math.ceil(H / p);
+    work.width = w; work.height = h;
+
+    wctx.fillStyle = '#ffffff';
+    wctx.fillRect(0, 0, w, h);
+    wctx.imageSmoothingEnabled = true;
+    wctx.imageSmoothingQuality = 'high';
+
+    // Fit / fill the image inside the canvas
+    const iw = image.naturalWidth || image.width;
+    const ih = image.naturalHeight || image.height;
+    const ir = iw / ih;
+    const cr = w / h;
+    let dw, dh;
+    const useHeight = state.fit === 'cover' ? ir > cr : ir < cr;
+    if (useHeight) { dh = h; dw = h * ir; } else { dw = w; dh = w / ir; }
+    dw = Math.round(dw); dh = Math.round(dh);
+    const dx = Math.round((w - dw) / 2), dy = Math.round((h - dh) / 2);
+    wctx.drawImage(image, dx, dy, dw, dh);
+
+    const x0 = Math.max(0, dx), y0 = Math.max(0, dy);
+    const x1 = Math.min(w, dx + dw), y1 = Math.min(h, dy + dh);
+
+    const id = wctx.getImageData(0, 0, w, h);
+    const d = id.data;
+    const n = state.matrix;
+    const tmap = thresholdMaps[n];
+    const L = state.levels - 1;
+    const lut = buildToneLUT();
+
+    if (state.smooth > 0) {
+      // radius measured in final canvas pixels (up to ~10px), converted to work-buffer pixels
+      const r = Math.max(1, Math.round((state.smooth / 100) * 10 / p));
+      smoothRegion(d, w, x0, y0, x1, y1, r);
+    }
+
+    if (state.mono) {
+      const ink = rgbToOklab(hexToRgb(state.ink)), paper = rgbToOklab(hexToRgb(state.paper));
+      const pr = new Uint8ClampedArray(L + 1), pg = new Uint8ClampedArray(L + 1), pb = new Uint8ClampedArray(L + 1);
+      for (let q = 0; q <= L; q++) {
+        const k = q / L;
+        const [cr, cg, cb] = oklabToRgb(ink.map((v, j) => v + (paper[j] - v) * k));
+        pr[q] = cr; pg[q] = cg; pb[q] = cb;
+      }
+      for (let y = y0; y < y1; y++) {
+        const row = (y % n) * n;
+        let i = (y * w + x0) * 4;
+        for (let x = x0; x < x1; x++, i += 4) {
+          const lum = Math.round(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
+          let q = Math.round(lut[lum] * L + tmap[row + (x % n)]);
+          q = q < 0 ? 0 : q > L ? L : q;
+          d[i] = pr[q]; d[i + 1] = pg[q]; d[i + 2] = pb[q]; d[i + 3] = 255;
+        }
+      }
+    } else {
+      const scale = 255 / L;
+      for (let y = y0; y < y1; y++) {
+        const row = (y % n) * n;
+        let i = (y * w + x0) * 4;
+        for (let x = x0; x < x1; x++, i += 4) {
+          const t = tmap[row + (x % n)];
+          for (let c = 0; c < 3; c++) {
+            let q = Math.round(lut[d[i + c]] * L + t);
+            q = q < 0 ? 0 : q > L ? L : q;
+            d[i + c] = q * scale;
+          }
+          d[i + 3] = 255;
+        }
+      }
+    }
+    wctx.putImageData(id, 0, 0);
+
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(work, 0, 0, w * p, h * p);
+
+    $('chip').textContent = `1080 × 1350 px · ${Math.round(performance.now() - t0)} ms`;
+  }
+
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(render);
+  }
+
+  // ---------- UI sync ----------
+  function setRangeFill(el) {
+    el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+  }
+
+  function syncUI() {
+    document.querySelectorAll('#styleSeg button').forEach((b) =>
+      b.setAttribute('aria-pressed', String(+b.dataset.n === state.matrix)));
+    $('styleValue').textContent = `Bayer ${state.matrix}×${state.matrix}`;
+
+    $('levelsOut').textContent = state.levels;
+    $('levelsDown').disabled = state.levels <= 2;
+    $('levelsUp').disabled = state.levels >= 8;
+
+    $('pixelOut').textContent = state.pixel;
+    $('pixelDown').disabled = state.pixel <= 1;
+    $('pixelUp').disabled = state.pixel >= 8;
+
+    ['smooth', 'brightness', 'contrast'].forEach((k) => {
+      const el = $(k);
+      el.value = state[k];
+      $(k + 'Val').textContent = state[k] + '%';
+      setRangeFill(el);
+    });
+
+    $('monoToggle').checked = state.mono;
+    $('monoBody').classList.toggle('off', !state.mono);
+    $('inkColor').value = state.ink;
+    $('paperColor').value = state.paper;
+    $('inkCode').textContent = state.ink.toUpperCase();
+    $('paperCode').textContent = state.paper.toUpperCase();
+    document.querySelectorAll('.preset').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.ink === state.ink && b.dataset.paper === state.paper));
+    });
+
+    document.querySelectorAll('#fitSeg button').forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.fit === state.fit)));
+
+    $('exportBtn').disabled = !image;
+    $('empty').classList.toggle('hidden', !!image);
+  }
+
+  function update(patch) {
+    Object.assign(state, patch);
+    syncUI();
+    schedule();
+  }
+
+  // ---------- Presets ----------
+  const groupsWrap = $('presetGroups');
+  PRESET_GROUPS.forEach((group) => {
+    const g = document.createElement('div');
+    g.className = 'preset-group';
+    g.innerHTML = `<span class="sub">${group.name}</span>`;
+    const row = document.createElement('div');
+    row.className = 'presets';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', `${group.name} colour presets`);
+    group.items.forEach(([ink, paper]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'preset';
+      b.dataset.ink = ink;
+      b.dataset.paper = paper;
+      b.style.background = `linear-gradient(135deg, ${ink} 50%, ${paper} 50%)`;
+      b.title = `${ink.toUpperCase()} / ${paper.toUpperCase()}`;
+      b.setAttribute('aria-label', `Ink ${ink}, paper ${paper}`);
+      b.addEventListener('click', () => update({ ink, paper, mono: true }));
+      row.appendChild(b);
+    });
+    g.appendChild(row);
+    groupsWrap.appendChild(g);
+  });
+
+  $('swapBtn').addEventListener('click', () => update({ ink: state.paper, paper: state.ink }));
+  $('complementBtn').addEventListener('click', () => update({ paper: complementOf(state.ink) }));
+
+  // ---------- Events ----------
+  $('styleSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) update({ matrix: +b.dataset.n });
+  });
+  $('fitSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) update({ fit: b.dataset.fit });
+  });
+  $('levelsDown').addEventListener('click', () => update({ levels: Math.max(2, state.levels - 1) }));
+  $('levelsUp').addEventListener('click', () => update({ levels: Math.min(8, state.levels + 1) }));
+  $('pixelDown').addEventListener('click', () => update({ pixel: Math.max(1, state.pixel - 1) }));
+  $('pixelUp').addEventListener('click', () => update({ pixel: Math.min(8, state.pixel + 1) }));
+  $('smooth').addEventListener('input', (e) => update({ smooth: +e.target.value }));
+  $('brightness').addEventListener('input', (e) => update({ brightness: +e.target.value }));
+  $('contrast').addEventListener('input', (e) => update({ contrast: +e.target.value }));
+  $('monoToggle').addEventListener('change', (e) => update({ mono: e.target.checked }));
+  $('inkColor').addEventListener('input', (e) => update({ ink: e.target.value }));
+  $('paperColor').addEventListener('input', (e) => update({ paper: e.target.value }));
+  $('resetBtn').addEventListener('click', () => update({ ...DEFAULTS }));
+
+  // Upload
+  const openPicker = () => fileInput.click();
+  $('uploadBtn').addEventListener('click', openPicker);
+  $('emptyUpload').addEventListener('click', openPicker);
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) loadFile(fileInput.files[0]);
+    fileInput.value = '';
+  });
+
+  // Decode without blob: URLs (often blocked in previews / sandboxes):
+  // 1) createImageBitmap straight from the file, 2) fall back to a data: URL.
+  async function decodeImage(file) {
+    if ('createImageBitmap' in window) {
+      try { return await createImageBitmap(file); } catch (e) { /* fall through */ }
+    }
+    const dataUrl = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(file);
+    });
+    return await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = dataUrl;
+    });
+  }
+
+  let toastTimer = 0;
+  function showMessage(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 5000);
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    // Some systems report an empty type (e.g. HEIC/WebP on Windows) — try anyway.
+    if (file.type && !file.type.startsWith('image/')) {
+      showMessage(`"${file.name}" is not an image file.`);
+      return;
+    }
+    try {
+      image = await decodeImage(file);
+      syncUI();
+      schedule();
+    } catch (e) {
+      showMessage(`Couldn't open "${file.name}". This browser can't decode that format — try JPG, PNG or WebP (HEIC from iPhone usually only works in Safari).`);
+    }
+  }
+
+  // Paste an image from the clipboard (Ctrl/Cmd + V)
+  document.addEventListener('paste', (e) => {
+    const items = e.clipboardData ? [...e.clipboardData.items] : [];
+    const item = items.find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+    if (item) { e.preventDefault(); loadFile(item.getAsFile()); }
+  });
+
+  // Drag & drop
+  ['dragenter', 'dragover'].forEach((ev) => stage.addEventListener(ev, (e) => {
+    e.preventDefault();
+    stage.classList.add('dragover');
+  }));
+  ['dragleave', 'drop'].forEach((ev) => stage.addEventListener(ev, (e) => {
+    e.preventDefault();
+    stage.classList.remove('dragover');
+  }));
+  stage.addEventListener('drop', (e) => {
+    const file = e.dataTransfer && e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+
+  // Export
+  $('exportBtn').addEventListener('click', () => {
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ditherly-bayer${state.matrix}-${Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, 'image/png');
+  });
+
+  // ---------- Init ----------
+  syncUI();
+  render();
+})();
+</script>
+</body>
+</html>
