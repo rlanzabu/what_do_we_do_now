@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dog-Ear</title>
+<style>
+:root{--bg:#dbe5d1;--dot:#c5d3b8;--panel:#eaf0e3;--field:#f5f8f1;--ink:#1f2a22;--mute:#5a6a5e;--line:#c3d0b8;--acc:#2f6b52;--on:#fff;--hl:#f0d95a;--qhl:#f6c1d1;--dng:#a63a2d;color-scheme:light}
+:root[data-theme=dark]{--bg:#18201b;--dot:#222c25;--panel:#202a23;--field:#161d18;--ink:#e2eae4;--mute:#97a79c;--line:#2f3d34;--acc:#7fcfb0;--on:#0f1a16;--hl:#c9ad2a;--qhl:#d98aa5;--dng:#e0786a;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:radial-gradient(circle,var(--dot) 1.5px,transparent 1.6px) 0 0/20px 20px,var(--bg);color:var(--ink);font:17px/1.65 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+button,.btn,input,textarea,select{font:14px/1.4 system-ui,sans-serif;color:var(--ink)}
+button,.btn{display:inline-block;padding:.45rem .8rem;border:1px solid var(--line);background:var(--panel);border-radius:6px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--acc)}
+.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.dng{color:var(--dng)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,textarea,select{width:100%;padding:.5rem .6rem;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+label{display:block;font:13px/1.3 system-ui,sans-serif;color:var(--mute);margin:.7rem 0 0}
+label input,label textarea,label select{margin-top:.25rem;color:var(--ink)}
+small{display:block;margin-top:.25rem;font:12px/1.4 system-ui,sans-serif;color:var(--mute)}
+.muted{color:var(--mute)}
+.app{display:grid;grid-template-columns:21rem minmax(0,1fr);min-height:100vh}
+aside{position:sticky;top:0;height:100vh;overflow:auto;padding:1.2rem;background:var(--panel);border-right:1px solid var(--line);font:14px/1.4 system-ui,sans-serif}
+aside h1{font-size:1.15rem;margin:0 0 .6rem}
+aside h1 a{color:var(--ink);text-decoration:none}
+.hb{display:flex;gap:.5rem;margin-bottom:.8rem}
+#tocbtn{display:none}
+#toc summary{cursor:pointer;font-weight:600;padding:.4rem 0}
+#toc details{border-top:1px solid var(--line)}
+#toc a{display:block;color:var(--ink);text-decoration:none;padding:.15rem 0}
+#toc a:hover{color:var(--acc)}
+#toc .ob{font-size:12px;color:var(--acc)}
+#toc .tc{margin:.3rem 0 .5rem .5rem}
+#toc .tc>a:first-child{font-weight:600}
+#toc .tn{margin-left:.8rem;color:var(--mute)}
+#toc .tn span{white-space:nowrap}
+.tools{margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap}
+main{padding:2rem clamp(1rem,4vw,3rem) 4rem;max-width:64rem}
+h1{font-size:1.8rem;line-height:1.25;margin:0 0 .6rem}
+h2{font-size:1.45rem;margin:2.4rem 0 .4rem;padding-top:.5rem;scroll-margin-top:1rem}
+h3{font-size:1.15rem;margin:1.4rem 0 .4rem;color:var(--acc)}
+.addbar{margin:1rem 0 .5rem}
+.addbar .pri{padding:.6rem 1.1rem;font-size:15px}
+.note{scroll-margin-top:1rem;max-width:44rem}
+.bk{font:13px system-ui,sans-serif;color:var(--mute);margin:1.5rem 0 0}
+.sum{margin:.5rem 0}
+.quote{font-size:10pt;font-style:italic;margin:.6rem 0;padding:.2rem 0 .2rem .8rem;border-left:4px solid var(--qhl);background:linear-gradient(90deg,color-mix(in srgb,var(--qhl) 40%,transparent),transparent 70%)}
+.quote span{font-style:normal;color:var(--mute)}
+hr{border:0;border-top:1px solid var(--line);margin:1.4rem 0}
+mark{background:var(--hl);color:inherit}
+.ths{display:flex;gap:.5rem;flex-wrap:wrap;margin:.6rem 0}
+.th{height:72px;width:auto;border-radius:4px;border:1px solid var(--line);cursor:zoom-in}
+.acts{display:flex;gap:.5rem}
+.bh{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap}
+.bh div{display:flex;gap:.5rem}
+.form{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1rem 1.2rem 1.2rem;margin:1rem 0}
+.form h2{margin:.2rem 0 0;font-size:1.2rem}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:1.2rem}
+.photos{position:sticky;top:1rem;align-self:start;max-height:calc(100vh - 2rem);overflow:auto;border-radius:8px}
+.photos.over{outline:2px dashed var(--acc)}
+.drop{border:1px dashed var(--line);border-radius:8px;padding:.8rem;text-align:center;font:14px system-ui,sans-serif;color:var(--mute)}
+.drop p{margin:0 0 .5rem}.drop .btn{margin:.2rem}
+figure{margin:.8rem 0 0}
+.ph{width:100%;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;display:block}
+figure button{margin-top:.3rem}
+.paste{border:1px solid var(--line);border-radius:8px;padding:.5rem .8rem .8rem;margin:.7rem 0 0;background:var(--field)}
+.paste summary{cursor:pointer;font:600 14px system-ui,sans-serif;padding:.2rem 0}
+.paste textarea{margin-top:.5rem;background:var(--panel)}
+.paste .row2{margin-top:.5rem}
+.two{display:grid;grid-template-columns:7rem 1fr;gap:.6rem}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:.9rem 0;padding:.2rem .8rem .8rem}
+legend{font:13px system-ui,sans-serif;color:var(--mute)}
+.qrow{display:grid;grid-template-columns:1fr 5rem;gap:.5rem;align-items:end;margin-bottom:.4rem}
+.qrow button{grid-column:1/-1;justify-self:start}
+.row2{display:flex;gap:.5rem;flex-wrap:wrap}
+.addbook{display:grid;grid-template-columns:1fr 1fr auto;gap:.6rem;align-items:end;margin:1.2rem 0}
+.addbook label{margin:0}
+.lib{list-style:none;padding:0;margin:1.5rem 0}
+.lib li{display:flex;justify-content:space-between;gap:1rem;padding:.7rem 0;border-bottom:1px solid var(--line)}
+.lib a{color:var(--ink);font-weight:600}
+.lib span{font:13px system-ui,sans-serif;color:var(--mute)}
+#warn{background:var(--dng);color:#fff;padding:.6rem 1rem;font:14px system-ui,sans-serif}
+#toast{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:.6rem 1rem;border-radius:8px;font:14px system-ui,sans-serif;z-index:20;max-width:92vw}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);max-width:min(32rem,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+#viewer{max-width:96vw;max-height:96vh;padding:.5rem}
+#viewer img{max-width:100%;max-height:88vh;display:block;margin:0 auto}
+#viewer form{text-align:center;margin-top:.4rem}
+#dlg .row{display:flex;flex-direction:row-reverse;gap:.5rem;margin-top:1rem}
+@media(max-width:860px){
+.app{display:block}
+aside{position:static;height:auto;border:0;border-bottom:1px solid var(--line)}
+#tocbtn{display:inline-block}
+#toc,.tools{display:none}
+body.toc-open #toc{display:block}body.toc-open .tools{display:flex}
+.cols{grid-template-columns:1fr}
+.photos{position:static;max-height:none}
+.addbook{grid-template-columns:1fr}
+}
+@media print{body{background:#fff;color:#000}aside,.form,.acts,.addbar,#warn{display:none}.app{display:block}.quote{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div id="warn" role="alert" hidden></div>
+<div class="app">
+<aside>
+  <h1><a href="#" data-act="home">Dog-Ear</a></h1>
+  <div class="hb"><button id="theme">Dark mode</button><button id="tocbtn" data-act="tocbtn">Contents</button></div>
+  <input id="q" type="search" placeholder="Search all notes" aria-label="Search all notes">
+  <nav id="toc" aria-label="Table of contents"></nav>
+  <div class="tools">
+    <button id="exp">Export backup</button>
+    <label class="btn" style="margin:0">Import backup<input type="file" id="imp" accept="application/json,.json" hidden></label>
+  </div>
+</aside>
+<main id="main"></main>
+</div>
+<dialog id="viewer"><img id="big" alt="Enlarged page photo"><form method="dialog"><button>Close</button></form></dialog>
+<dialog id="dlg"><form method="dialog"><p id="dmsg"></p><div id="dfields"></div><div class="row"><button id="dok" value="ok" class="pri">OK</button><button value="cancel" formnovalidate>Cancel</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+const $=s=>document.querySelector(s),cmp=(a,b)=>a===b?0:a<b?-1:1;
+let S={books:[]},view={type:'home'},draft=null,db=null,Q='',tt,openB=new Set(),queue=[],pasteTxt='',formOpen=false;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lab=b=>b.author+' – '+b.title;
+const book=id=>S.books.find(b=>b.id===id);
+const clab=c=>[(c.no||'').trim(),(c.ch||'').trim()].filter(Boolean).join(' ')||'No chapter';
+const bold=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+const pl=p=>p?'('+(/[–-]/.test(p)?'pp.':'p.')+' '+esc(p)+')':'';
+const newDraft=b=>({bookId:b,no:'',ch:'',heading:'',summary:'',quotes:[{text:'',page:''}],photos:[]});
+const hl=h=>{if(!Q)return h;const re=new RegExp(esc(Q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');return h.split(/(&[#\w]+;|<[^>]+>)/).map((s,i)=>i%2?s:s.replace(re,m=>'<mark>'+m+'</mark>')).join('')};
+const toast=(m,ms=3500)=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,ms)};
+const warn=()=>{const w=$('#warn');w.hidden=false;w.textContent='Browser storage is unavailable here, so notes are kept in memory only and will be lost when you close this page. Use "Export backup" to keep them.'};
+
+/* instructions to send to Claude together with the page photo */
+const INSTR=`Read the attached photo of a book page. Copy only the highlighted passages, word for word, exactly as printed. Group passages that belong together into one note. Reply only in this format, with no other text and no markdown:
+
+Chapter no: 
+Chapter title: 
+Heading: short thematic heading
+Summary: one short sentence with only the core message of the highlighted passage, written in **double asterisks**. Use the unhighlighted text around it to understand the context, but do not summarize it.
+Quote [page]: first highlighted passage
+Quote [page]: next highlighted passage
+
+Leave a field empty if it is not visible on the photo. Never guess page numbers or chapter titles. If the page has several separate topics, give one block per note and separate the blocks with a line containing only ---.`;
+
+/* theme */
+const root=document.documentElement;
+function setTheme(t,keep){root.dataset.theme=t;$('#theme').textContent=t==='dark'?'Light mode':'Dark mode';if(keep){try{localStorage.setItem('theme',t)}catch(e){}}}
+let saved=null;try{saved=localStorage.getItem('theme')}catch(e){}
+setTheme(saved||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
+$('#theme').onclick=()=>setTheme(root.dataset.theme==='dark'?'light':'dark',true);
+
+/* storage */
+function openDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open('booknotes',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+async function load(){try{db=await openDB();const v=await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});if(v&&Array.isArray(v.books))S=v}catch(e){db=null;warn()}}
+function save(){if(!db)return;try{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(S,'state');t.onerror=t.onabort=warn}catch(e){warn()}}
+
+/* dialogs */
+function ask(msg,fields=[],ok='OK'){return new Promise(r=>{const d=$('#dlg');$('#dmsg').textContent=msg;$('#dfields').innerHTML=fields.map((f,i)=>`<label>${esc(f.label)}<input value="${esc(f.val)}"></label>`).join('');$('#dok').textContent=ok;d.onclose=()=>r(d.returnValue==='ok'?[...d.querySelectorAll('#dfields input')].map(i=>i.value.trim()):null);d.showModal()})}
+
+/* data helpers */
+const minPage=n=>{const p=n.quotes.map(q=>parseFloat(q.page)).filter(x=>!isNaN(x));return p.length?Math.min(...p):Infinity};
+const pg=n=>{const m=minPage(n);if(m===Infinity)return '';const q=n.quotes.find(q=>parseFloat(q.page)===m);return 'p. '+esc(q.page)};
+function chapters(b){const m=new Map();b.notes.forEach(n=>{const k=((n.no||'').trim()+'|'+(n.ch||'').trim()).toLowerCase();if(!m.has(k))m.set(k,{no:(n.no||'').trim(),ch:(n.ch||'').trim(),notes:[]});m.get(k).notes.push(n)});const a=[...m.values()];a.forEach(c=>c.notes.sort((x,y)=>cmp(minPage(x),minPage(y))));a.sort((x,y)=>cmp(parseFloat(x.no)||1e9,parseFloat(y.no)||1e9)||cmp(x.ch,y.ch));return a}
+
+/* reading Claude's answer */
+const KEY=/^\s*\**\s*(chapter\s*no\.?|chapter\s*number|chapter\s*title|heading|summary|quote)\s*(?:[\[(]\s*([^\])]*?)\s*[\])])?\s*\**\s*(?::\*\*|:)\s*(.*)$/i;
+function parseNote(t){
+  const n={no:'',ch:'',heading:'',summary:'',quotes:[]};let cur=null;
+  t.split(/\r?\n/).forEach(line=>{
+    const m=line.match(KEY);
+    if(m){
+      const k=m[1].toLowerCase().replace(/\s+/g,' '),v=m[3].trim();
+      if(k.startsWith('chapter')&&/title/.test(k)){n.ch=v;cur='ch'}
+      else if(k.startsWith('chapter')){n.no=v;cur='no'}
+      else if(k==='heading'){n.heading=v;cur='heading'}
+      else if(k==='summary'){n.summary=v;cur='summary'}
+      else{const page=(m[2]||'').replace(/^pp?\.?\s*/i,'').replace(/(\d)\s*-\s*(\d)/,'$1–$2').trim();n.quotes.push({text:v,page});cur='quote'}
+    }else if(cur&&line.trim()){
+      const s=line.trim();
+      if(cur==='quote')n.quotes[n.quotes.length-1].text+=' '+s;else n[cur]+=(n[cur]?' ':'')+s;
+    }
+  });
+  n.quotes=n.quotes.filter(q=>q.text.trim());
+  return n;
+}
+function fillForm(n){draft.no=n.no;draft.ch=n.ch;draft.heading=n.heading;draft.summary=n.summary;draft.quotes=n.quotes.length?n.quotes:[{text:'',page:''}]}
+async function pasteFill(){
+  const notes=pasteTxt.split(/\r?\n\s*(?:-{3,}|={3,}|\*{3,})\s*(?:\r?\n|$)/).map(parseNote).filter(n=>n.heading||n.summary||n.quotes.length);
+  if(!notes.length){toast('Nothing found. Paste the answer from Claude exactly as it was given.',5000);return}
+  const d=draft;
+  if((d.heading||d.summary||d.quotes.some(q=>q.text.trim()))&&!(await ask('Replace what is in the form with the pasted note?',[],'Replace')))return;
+  fillForm(notes.shift());queue=notes;pasteTxt='';render();
+  toast(queue.length?`Note loaded. ${queue.length} more will load after you save.`:'Form filled. Please check it against the photo.',5000);
+}
+
+/* views */
+function toc(){$('#toc').innerHTML=S.books.length?S.books.map(b=>`<details data-b="${b.id}" ${openB.has(b.id)||(view.type==='book'&&view.book===b.id)?'open':''}><summary>${esc(lab(b))}</summary><a class="ob" href="#" data-act="book" data-id="${b.id}">Open book page</a>${chapters(b).map((c,i)=>`<div class="tc"><a href="#" data-act="go" data-id="${b.id}" data-t="c-${b.id}-${i}">${esc(clab(c))}</a>${c.notes.map(n=>`<a class="tn" href="#" data-act="go" data-id="${b.id}" data-t="n-${n.id}">${esc(n.heading||'Untitled')} <span>${pg(n)}</span></a>`).join('')}</div>`).join('')}</details>`).join(''):'<p class="muted">No books yet.</p>'}
+function noteHTML(b,n,sb){return `<article class="note" id="n-${n.id}">${sb?`<p class="bk">${esc(lab(b))} · ${esc(clab(n))}</p>`:''}<h3>${hl(esc(n.heading||'Untitled'))}</h3>${n.summary?`<p class="sum">${hl(bold(n.summary))}</p>`:''}${n.quotes.map(q=>`<p class="quote">${hl(esc(q.text))} <span>${pl(q.page)}</span></p>`).join('')}${n.photos.length?`<div class="ths">${n.photos.map((p,i)=>`<img class="th" src="${p}" alt="Page photo ${i+1}">`).join('')}</div>`:''}<div class="acts"><button data-act="edit" data-b="${b.id}" data-id="${n.id}">Edit</button><button class="dng" data-act="delnote" data-b="${b.id}" data-id="${n.id}">Delete</button></div><hr></article>`}
+function formHTML(){const d=draft;return `<section class="form" id="form"><h2>${d.id?'Edit note':'Add a new note'}</h2><div class="cols"><div class="photos"><div class="drop"><p>Drop page photos here</p><label class="btn">Choose photos<input type="file" id="pick" accept="image/*" multiple hidden></label><label class="btn">Take photo<input type="file" id="cam" accept="image/*" capture="environment" hidden></label></div>${d.photos.map((p,i)=>`<figure><img class="ph" src="${p}" alt="Page photo ${i+1}"><button data-act="rmph" data-i="${i}">Remove photo</button></figure>`).join('')}</div><div class="fields"><details class="paste" open><summary>Paste from Claude</summary><small>Send the page photo and the instructions below to Claude in the chat, then paste its answer here.</small><textarea id="paste" rows="7" placeholder="Paste Claude's answer here">${esc(pasteTxt)}</textarea><div class="row2"><button class="pri" data-act="pastefill">Fill the form</button></div><label>Instructions for Claude<textarea id="instr" rows="9" readonly>${esc(INSTR)}</textarea></label><div class="row2" style="margin-top:.5rem"><button data-act="copyinstr">Copy instructions</button></div></details><div class="two"><label>Chapter no.<input data-f="no" value="${esc(d.no)}"></label><label>Chapter title<input data-f="ch" value="${esc(d.ch)}"></label></div><label>Thematic heading<input data-f="heading" value="${esc(d.heading)}"></label><label>Summary<textarea data-f="summary" rows="5">${esc(d.summary)}</textarea><small>Put the core message in **double asterisks** to make it bold.</small></label><fieldset><legend>Highlighted quotes</legend>${d.quotes.map((q,i)=>`<div class="qrow"><label>Quote<textarea data-i="${i}" data-k="text" rows="3">${esc(q.text)}</textarea></label><label>Page<input data-i="${i}" data-k="page" value="${esc(q.page)}"></label><button data-act="rmq" data-i="${i}">Remove quote</button></div>`).join('')}<button data-act="addq">Add another quote</button></fieldset><div class="row2"><button class="pri" data-act="savenote">${d.id?'Save changes':'Save note'}</button><button data-act="cancel">Cancel</button></div></div></div></section>`}
+function bookV(){const b=book(view.book);return `<div class="bh"><h1>${esc(lab(b))}</h1><div><button data-act="rename">Rename</button><button class="dng" data-act="delbook">Delete book</button></div></div>${formOpen?formHTML():`<div class="addbar"><button class="pri" data-act="addnote">+ Add new note</button></div>`}<div>${chapters(b).map((c,i)=>`<section><h2 id="c-${b.id}-${i}">${esc(clab(c))}</h2>${c.notes.map(n=>noteHTML(b,n)).join('')}</section>`).join('')||'<p class="muted">No notes yet. Click "Add new note" to create your first one.</p>'}</div>`}
+function homeV(){return `<h1>Dog-Ear</h1><p class="muted">Add a book, upload photos of the pages you marked, and paste the highlighted passages from Claude into the form. Everything is saved in this browser. Export a backup now and then.</p><form id="addbook" class="addbook"><label>Author<input name="a" required></label><label>Title<input name="t" required></label><button class="pri">Add book</button></form><ul class="lib">${S.books.map(b=>`<li><a href="#" data-act="book" data-id="${b.id}">${esc(lab(b))}</a><span>${b.notes.length} note${b.notes.length===1?'':'s'}</span></li>`).join('')||'<li class="muted">No books yet. Add your first one above.</li>'}</ul>`}
+function searchV(){const q=Q.toLowerCase();let out='';S.books.forEach(b=>b.notes.filter(n=>[n.heading,n.summary,n.ch,n.no,...n.quotes.map(x=>x.text)].join('\n').toLowerCase().includes(q)).forEach(n=>out+=noteHTML(b,n,1)));return `<h1>Search results</h1>${out||'<p class="muted">No matches.</p>'}`}
+function render(){toc();const m=$('#main');if(view.type==='book'&&!book(view.book))view={type:'home'};if(Q)m.innerHTML=searchV();else if(view.type==='book'){if(!draft||draft.bookId!==view.book)draft=newDraft(view.book);m.innerHTML=bookV()}else m.innerHTML=homeV()}
+function clearQ(){Q='';$('#q').value=''}
+function openBook(id){clearQ();view={type:'book',book:id};formOpen=false;if(draft&&draft.bookId!==id){draft=null;queue=[]}render();window.scrollTo(0,0)}
+function scrollTo_(id){requestAnimationFrame(()=>{const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})})}
+
+/* photos */
+function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,2000/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.85))};i.onerror=()=>{URL.revokeObjectURL(u);rej()};i.src=u})}
+async function addFiles(fs){if(!draft)return;for(const f of fs){if(!f.type.startsWith('image/'))continue;try{draft.photos.push(await shrink(f))}catch(e){toast('Could not read '+f.name)}}render()}
+
+/* events */
+document.addEventListener('click',async e=>{
+  const im=e.target.closest('img.th,img.ph');if(im){$('#big').src=im.src;$('#viewer').showModal();return}
+  const a=e.target.closest('[data-act]');if(!a)return;e.preventDefault();
+  const act=a.dataset.act,id=a.dataset.id,b=book(a.dataset.b||(view.type==='book'?view.book:''));
+  if(act==='tocbtn'){document.body.classList.toggle('toc-open');return}
+  if(act==='home'){clearQ();view={type:'home'};formOpen=false;render();window.scrollTo(0,0)}
+  else if(act==='book')openBook(id);
+  else if(act==='go'){if(Q||view.type!=='book'||view.book!==id)openBook(id);document.body.classList.remove('toc-open');scrollTo_(a.dataset.t)}
+  else if(act==='addnote'){formOpen=true;render();scrollTo_('form')}
+  else if(act==='rename'){const r=await ask('Rename book',[{label:'Author',val:b.author},{label:'Title',val:b.title}],'Save');if(r&&r[0]&&r[1]){b.author=r[0];b.title=r[1];save();render()}}
+  else if(act==='delbook'){if(await ask(`Delete "${lab(b)}" and its ${b.notes.length} note(s)? This cannot be undone.`,[],'Delete')){S.books=S.books.filter(x=>x!==b);draft=null;queue=[];formOpen=false;view={type:'home'};save();render()}}
+  else if(act==='edit'){const n=b.notes.find(x=>x.id===id);draft=JSON.parse(JSON.stringify(n));draft.bookId=b.id;queue=[];if(!draft.quotes.length)draft.quotes=[{text:'',page:''}];clearQ();view={type:'book',book:b.id};formOpen=true;render();scrollTo_('form')}
+  else if(act==='delnote'){const n=b.notes.find(x=>x.id===id);if(await ask(`Delete the note "${n.heading||'Untitled'}"? This cannot be undone.`,[],'Delete')){b.notes=b.notes.filter(x=>x!==n);if(draft&&draft.id===id){draft=newDraft(b.id);formOpen=false}save();render()}}
+  else if(act==='rmph'){draft.photos.splice(+a.dataset.i,1);render()}
+  else if(act==='pastefill')pasteFill();
+  else if(act==='copyinstr'){try{await navigator.clipboard.writeText(INSTR);toast('Instructions copied.')}catch(err){$('#instr').select();toast('Select the text and copy it with Cmd+C.')}}
+  else if(act==='addq'){draft.quotes.push({text:'',page:''});render();const t=[...document.querySelectorAll('[data-k=text]')];t[t.length-1].focus()}
+  else if(act==='rmq'){draft.quotes.splice(+a.dataset.i,1);if(!draft.quotes.length)draft.quotes=[{text:'',page:''}];render()}
+  else if(act==='cancel'){draft=newDraft(b.id);queue=[];pasteTxt='';formOpen=false;render()}
+  else if(act==='savenote'){
+    const d=draft,qs=d.quotes.filter(q=>q.text.trim()).map(q=>({text:q.text.trim(),page:q.page.trim()}));
+    if(!d.heading.trim()&&!d.summary.trim()&&!qs.length){toast('Add a heading, a summary or a quote first.');return}
+    const n={id:d.id||uid(),no:d.no.trim(),ch:d.ch.trim(),heading:d.heading.trim(),summary:d.summary.trim(),quotes:qs,photos:d.photos};
+    if(d.id){const i=b.notes.findIndex(x=>x.id===d.id);if(i>-1)b.notes[i]=n;else b.notes.push(n)}else b.notes.push(n);
+    draft=newDraft(b.id);draft.no=n.no;draft.ch=n.ch;
+    const more=queue.length>0;let msg='Note saved';
+    if(more){fillForm(queue.shift());msg=`Note saved. Next note loaded, ${queue.length} left.`}
+    formOpen=more;save();render();scrollTo_(more?'form':'n-'+n.id);toast(msg,5000)
+  }
+});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){Q=t.value.trim();render();return}if(t.id==='paste'){pasteTxt=t.value;return}if(!draft)return;if(t.dataset.f)draft[t.dataset.f]=t.value;else if(t.dataset.k)draft.quotes[+t.dataset.i][t.dataset.k]=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='pick'||t.id==='cam'){const fs=[...t.files];t.value='';addFiles(fs)}else if(t.id==='imp')importJSON(t.files[0],t)});
+document.addEventListener('submit',e=>{if(e.target.id!=='addbook')return;e.preventDefault();const f=e.target,a=f.a.value.trim(),t=f.t.value.trim();if(!a||!t)return;const b={id:uid(),author:a,title:t,notes:[]};S.books.push(b);save();openBook(b.id)});
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.b)d.open?openB.add(d.dataset.b):openB.delete(d.dataset.b)},true);
+['dragover','dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{const p=e.target.closest&&e.target.closest('.photos');if(!p)return;e.preventDefault();p.classList.toggle('over',ev==='dragover');if(ev==='drop')addFiles([...e.dataTransfer.files])}));
+$('#exp').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='book-notes-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+async function importJSON(f,input){input.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.books))throw 0;let c=0;d.books.forEach(ib=>{let b=book(ib.id);if(!b){b={id:ib.id||uid(),author:ib.author||'',title:ib.title||'',notes:[]};S.books.push(b)}(ib.notes||[]).forEach(n=>{if(!b.notes.some(x=>x.id===n.id)){b.notes.push({id:n.id||uid(),no:n.no||'',ch:n.ch||'',heading:n.heading||'',summary:n.summary||'',quotes:n.quotes||[],photos:n.photos||[]});c++}})});save();render();toast(`Imported ${c} new note${c===1?'':'s'}. Nothing was overwritten.`)}catch(e){toast('That file is not a valid backup.')}}
+(async()=>{await load();render()})();
+</script>
+</body>
+</html>
